@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="304" viewBox="0 0 900 304" font-family="system-ui, sans-serif">
+<rect width="900" height="304" fill="#ffffff"/>
+<text x="20" y="30" font-size="16" font-weight="600" fill="#0f172a">双时间线：发布时间 vs 收集（抓取）时间</text>
+<text x="20" y="52" font-size="12" fill="#0e7490">● 发布时间线（判断新旧与时效）</text>
+<text x="470" y="52" font-size="12" fill="#ea580c">● 收集时间线（说明调查过程）</text>
+<line x1="30" y1="72" x2="30" y2="244" stroke="#0e7490" stroke-width="2"/>
+<line x1="480" y1="72" x2="480" y2="244" stroke="#ea580c" stroke-width="2"/>
+<circle cx="30" cy="76" r="4" fill="#0e7490"/>
+<text x="44" y="80" font-size="12" fill="#0f172a">2026-10-08 09:00｜教务处通知</text>
+<circle cx="30" cy="122" r="4" fill="#0e7490"/>
+<text x="44" y="126" font-size="12" fill="#0f172a">2026-10-08 14:00｜院系教学安排说明</text>
+<circle cx="30" cy="168" r="4" fill="#0e7490"/>
+<text x="44" y="172" font-size="12" fill="#0f172a">2026-10-09 10:00｜媒体转述</text>
+<circle cx="30" cy="214" r="4" fill="#0e7490"/>
+<text x="44" y="218" font-size="12" fill="#0f172a">2026-10-09 12:00｜网传说法</text>
+<circle cx="480" cy="76" r="4" fill="#ea580c"/>
+<text x="494" y="80" font-size="12" fill="#0f172a">2026-12-07T16:50:36｜教务处通知</text>
+<circle cx="480" cy="122" r="4" fill="#ea580c"/>
+<text x="494" y="126" font-size="12" fill="#0f172a">2026-12-07T16:50:36｜院系教学安排说明</text>
+<circle cx="480" cy="168" r="4" fill="#ea580c"/>
+<text x="494" y="172" font-size="12" fill="#0f172a">2026-12-07T16:50:36｜媒体转述</text>
+<circle cx="480" cy="214" r="4" fill="#ea580c"/>
+<text x="494" y="218" font-size="12" fill="#0f172a">2026-12-07T16:50:36｜网传说法</text>
+<text x="20" y="290" font-size="11" fill="#64748b">本次收集范围内最早可见记录：2026-10-08 09:00｜不承诺找到全网首发；已删除内容与封闭平台可能存在更早记录。</text>
+</svg>

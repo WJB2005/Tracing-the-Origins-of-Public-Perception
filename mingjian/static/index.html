@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  明鉴清源 · 证据溯源与事实澄清界面（纯静态 HTML，无框架）
+  ----------------------------------------------------------------------------
+  页面只负责摆结构，逻辑全在 /mingjian/app.js：
+    · /api/mj/samples            四类示例卡片（首页）
+    · /api/mj/cases              创建调查（POST）/ 历史会话列表（GET）
+    · /api/mj/cases/{id}/run/stream   调查执行（SSE：node 进度 + result 档案）
+    · /api/mj/cases/{id}/review       人工复核
+    · /api/mj/cases/{id}/artifacts/*  图表与报告导出
+  ----------------------------------------------------------------------------
+  区域 ↔ Agent 阶段对照：
+    1. 左侧栏：历史调查导航，等价于“以前跑过的 Agent 会话”，不参与推理。
+    2. 首页（homeView）：能力说明 + 示例卡片，示例会自动填好问题与材料。
+    3. 调查页（caseView）：
+       - 案件头：标题、问题、时间/范围/材料数等元信息 + 三个操作按钮；
+       - 调查进度：SSE 的 node 事件逐条点亮，详情里放协作日志与工具调用；
+       - 结论概览 → 按主张查看依据 → 辅助可视化 → 原文/转述对照 →
+         来源与缺口 → 版本批次，就是 Agent 从“拆解主张、追踪出处、
+         核对引文”到“形成事实档案”的产出顺序。
+    4. 底部提交区：待核实说法 + 范围 + 高级选项 + 材料，组装成一次调查请求。
+    5. 弹窗：证据原文、版本对比、导出入口共用同一个容器。
+  ============================================================================
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>明鉴清源 · 社会公共事件证据溯源与事实澄清</title>
+  <link rel="stylesheet" href="/mingjian/style.css" />
+</head>
+<body>
+  <!-- ============================ 左侧：会话导航 ============================
+       对应“历史调查记录”：列表来自 GET /api/mj/cases，点击某项会加载该案件的
+       既有档案，相当于回放一次已经结束的 Agent 运行。
+       ==================================================================== -->
+  <aside class="sidebar">
+    <!-- 品牌 + 新建调查（只切回首页，不调用后端） -->
+    <div class="brand">
+      <div class="logo">明鉴清源</div>
+      <div class="tagline">证据溯源与事实澄清</div>
+    </div>
+    <button id="newCaseBtn" class="primary block">＋ 新建调查</button>
+    <!-- 会话搜索：输入后带防抖地重新请求列表（?q=关键词） -->
+    <input id="sessionSearch" class="search" type="text" placeholder="搜索历史会话…" />
+    <div class="nav-title">历史记录</div>
+    <!-- 会话列表容器：由 app.js 动态生成，展示状态/主张数/创建时间 -->
+    <div id="sessionList" class="session-list"></div>
+    <div class="sidebar-foot">
+          <a href="/docs" target="_blank" rel="noopener">接口文档</a>
+      <span>·</span>
+      <a href="/" target="_blank" rel="noopener">共识图演示台</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ============================ 首页视图 ============================
+         没有进行中的调查时显示：能力说明、边界说明，以及示例卡片。
+         示例卡片由 /api/mj/samples 提供，点击后会请求详情并自动填入底部表单，
+         用来演示“一条说法 → 原子主张 → 出处核对”的完整流程。 -->
+    <section id="homeView" class="view">
+      <h1>把一条说法，追到原文</h1>
+      <p class="lead">
+        输入一条待核实说法、事件描述或资料链接，系统会先保存原文快照，再拆解原子主张，
+        追踪引用与转载关系，核对引文位置与语义，并保留证据不足与来源冲突。
+      </p>
+      <div class="home-grid">
+        <div class="card soft">
+          <h3>能做什么</h3>
+          <ul>
+            <li>原子主张拆解：主体 / 行为 / 时间 / 地点 / 数量 / 范围</li>
+            <li>材料留存：原文快照、段落偏移、发布时间与抓取状态</li>
+            <li>出处追踪：确定引用关系 + 疑似同源候选（不推断全网首发）</li>
+            <li>证据核对：引文位置校验 + 支持 / 反驳 / 失真 / 缺证 / 冲突</li>
+            <li>转述对照：范围扩大、条件遗漏、累计与新增、旧闻重发、调查中写成已确定</li>
+            <li>事实档案：结论、未知项、追溯缺口与适用限制，可导出报告与图表</li>
+          </ul>
+        </div>
+        <div class="card soft">
+          <h3>边界</h3>
+          <ul>
+            <li>原文快照默认私下保存，页面只展示必要摘录并做个人信息脱敏</li>
+            <li>材料数量不等于独立证据数量；疑似同源候选不作为确定传播边</li>
+            <li>没有找到支持证据，不等于已有证据证明该说法错误</li>
+            <li>最早记录只表述为“本次收集范围内最早可见记录”</li>
+            <li>不自动发布结论；纠错材料进入待复核流程</li>
+          </ul>
+        </div>
+      </div>
+      <h2 class="section-title">示例卡片</h2>
+      <div id="sampleCards" class="sample-grid"></div>
+    </section>
+
+    <!-- ============================ 调查视图 ============================
+         提交或点开历史会话后显示。整页内容按 Agent 的产出顺序自上而下排列，
+         初始只露出案件头与进度；执行完成后由 result 事件填充 #resultArea。 -->
+    <section id="caseView" class="view hidden">
+      <!-- 案件头：展示调查元信息；三个按钮分别触发执行、导出、补充材料 -->
+      <header class="case-head">
+        <div>
+          <h1 id="caseTitle">—</h1>
+          <p id="caseQuestion" class="lead"></p>
+          <div id="caseMeta" class="meta-line"></div>
+        </div>
+        <div class="case-actions">
+          <button id="runBtn" class="primary">开始调查</button>
+          <button id="exportBtn">导出报告</button>
+          <button id="supplementBtn">补充材料</button>
+        </div>
+      </header>
+
+      <!-- 提交时的提醒：材料缺失、范围不清等信息（由创建接口返回 warnings） -->
+      <div id="warnings" class="warn hidden"></div>
+
+      <!-- 调查进度：SSE node 事件到来时逐条追加 .step；
+           默认只留一行“当前步骤”，完成后可展开查看智能体协作日志与工具调用。 -->
+      <div class="card">
+        <h2>调查进度（可折叠）</h2>
+        <div id="progressList" class="progress"></div>
+        <details id="progressDetail"><summary>协作日志与工具调用</summary><div id="logBox"></div></details>
+      </div>
+
+      <!-- 结果区：收到 SSE result 事件后才显示，以下每张卡片对应档案中的一段 -->
+      <div id="resultArea" class="hidden">
+        <!-- 结论概览：统计条 + 复核编辑结论 + 结束原因/轮数/预算 -->
+        <div class="card">
+          <h2>结论概览</h2>
+          <div id="summaryStrip" class="coverage-strip"></div>
+          <div id="reviewDecision"></div>
+        </div>
+
+        <!-- 逐条原子主张：结论徽标、要素、证据行、失真提示、人工复核入口 -->
+        <div class="card">
+          <h2>按主张查看结论与依据</h2>
+          <div id="claimList"></div>
+        </div>
+
+        <!-- 辅助可视化：三张由后端生成的图，切换标签只是换一个图片地址 -->
+        <div class="card">
+          <h2>辅助可视化</h2>
+          <div class="chart-tabs">
+            <button class="tab on" data-chart="relation_graph">来源关系图</button>
+            <button class="tab" data-chart="dual_timeline">双时间线</button>
+            <button class="tab" data-chart="evidence_matrix">主张-证据矩阵</button>
+          </div>
+          <div id="chartBox" class="chart-box"></div>
+        </div>
+
+        <!-- 原文 vs 转述：展示范围扩大、条件遗漏等失真类型 -->
+        <div class="card">
+          <h2>原文与转述对照</h2>
+          <div id="distortionBox"></div>
+        </div>
+
+        <!-- 来源与缺口：快照表、未能获取的原文、最早可见记录与结论限制 -->
+        <div class="card">
+          <h2>来源、未知项与追溯缺口</h2>
+          <div id="sourceBox"></div>
+          <div id="unknownBox"></div>
+          <div id="limitBox"></div>
+        </div>
+
+        <!-- 版本与批次：补充材料会开启新批次，可在这里对比上一版结论 -->
+        <div class="card">
+          <h2>版本与批次</h2>
+          <div id="batchBox"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================ 底部：提交区 ============================
+       组装一次调查请求（POST /api/mj/cases）：
+       待核实说法 + 时间/范围 + 高级选项（轮数/预算/来源/主张上限）+ 材料列表。
+       材料按“完整对象”提交，不按换行拆分。 -->
+  <footer class="composer">
+    <div class="composer-inner">
+      <textarea id="questionInput" rows="2"
+        placeholder="输入待核实说法，例如：网传“这次调休补课全校所有学生都要参加”，是否属实？"></textarea>
+      <!-- 基础参数：时间范围、适用范围、是否联网补查、高级选项开关 -->
+      <div class="composer-rows">
+        <label>时间范围<input id="scopeTime" type="text" placeholder="如 2026-10" /></label>
+        <label>适用范围<input id="scopeArea" type="text" placeholder="如 某高校" /></label>
+        <label class="chk"><input id="enableSearch" type="checkbox" checked /> 联网补查</label>
+        <label class="chk"><input id="advancedToggle" type="checkbox" /> 高级选项</label>
+        <button id="submitBtn" class="primary">提交调查</button>
+      </div>
+      <!-- 高级选项：控制 Agent 的补查轮数、工具预算、来源与主张数量上限 -->
+      <div id="advancedBox" class="advanced hidden">
+        <label>补查轮数上限<input id="maxRounds" type="number" value="3" min="1" max="6" /></label>
+        <label>工具预算<input id="budgetUnits" type="number" value="24" min="4" max="100" /></label>
+        <label>来源上限<input id="maxSources" type="number" value="12" min="1" max="40" /></label>
+        <label>主张上限<input id="maxClaims" type="number" value="8" min="1" max="20" /></label>
+      </div>
+      <!-- 材料编辑器：标题/链接/正文三选一即可添加，添加后进入前端材料列表 -->
+      <div class="material-editor">
+        <div class="material-head">
+          <strong>材料（按完整对象提交，不按换行拆成多个来源）</strong>
+          <span id="materialCount" class="hint">已添加 0 份</span>
+        </div>
+        <div class="material-rows">
+          <input id="materialTitle" type="text" placeholder="材料标题（可选）" />
+          <input id="materialUrl" type="text" placeholder="公开链接（可选，填链接则自动抓取）" />
+          <textarea id="materialText" rows="2" placeholder="材料正文（整段粘贴为一份材料）"></textarea>
+          <button id="addMaterialBtn">添加为一份材料</button>
+        </div>
+        <!-- 已添加材料的标签列表，可逐个移除；提交时整体发给后端 -->
+        <div id="materialList" class="material-list"></div>
+      </div>
+      <div id="composerHint" class="hint"></div>
+    </div>
+  </footer>
+
+  <!-- 通用弹窗：证据详情、版本对比、导出入口共用，内容由 app.js 动态填充 -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-body">
+      <button id="modalClose" class="modal-close">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- 前端入口：初始化、事件绑定、SSE 读取与全部渲染逻辑都在这里 -->
+  <script src="/mingjian/app.js"></script>
+</body>
+</html>

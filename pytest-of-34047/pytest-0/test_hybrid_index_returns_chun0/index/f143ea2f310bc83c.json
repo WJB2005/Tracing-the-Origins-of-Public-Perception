@@ -1,0 +1,33 @@
+{
+  "backend": "hash",
+  "dim": 512,
+  "chunks": [
+    {
+      "chunk_id": "KB01-C001",
+      "doc_id": "KB01",
+      "title": "事实核查规范",
+      "section": "一、来源分级",
+      "text": "一、来源分级\n官方通报属于一级来源，媒体转载需要交叉核验。",
+      "start": 7,
+      "end": 36
+    },
+    {
+      "chunk_id": "KB01-C002",
+      "doc_id": "KB01",
+      "title": "事实核查规范",
+      "section": "二、标题规范",
+      "text": "二、标题规范\n标题不得写入未经核实的数字。",
+      "start": 30,
+      "end": 51
+    },
+    {
+      "chunk_id": "KB02-C001",
+      "doc_id": "KB02",
+      "title": "优秀案例库",
+      "section": "一、校园事件",
+      "text": "一、校园事件\n用时间线呈现经过，并标注待核实信息。",
+      "start": 7,
+      "end": 25
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="178" viewBox="0 0 900 178" font-family="system-ui, sans-serif">
+<rect width="900" height="178" fill="#ffffff"/>
+<text x="20" y="30" font-size="16" font-weight="600" fill="#0f172a">主张 — 证据矩阵</text>
+<text x="283" y="62" font-size="11" text-anchor="middle" fill="#64748b">SNAP-20261207165036-9f9f73</text>
+<text x="20" y="94" font-size="12" fill="#0f172a">网传“这次调休补课全校所有学生都要参加</text>
+<text x="20" y="108" font-size="10" fill="#64748b">有单一依据支持</text>
+<rect x="264" y="78" width="38" height="24" rx="5" fill="#16a34a" opacity="0.9"/>
+<text x="283.0" y="94" font-size="10" text-anchor="middle" fill="#ffffff">支持</text>
+<text x="20" y="128" font-size="12" fill="#0f172a">新生也必须参加</text>
+<text x="20" y="142" font-size="10" fill="#64748b">证据不足</text>
+<rect x="264" y="112" width="38" height="24" rx="5" fill="#e2e8f0" opacity="0.45"/>
+<text x="283.0" y="128" font-size="10" text-anchor="middle" fill="#ffffff">—</text>
+<text x="20" y="162" font-size="11" fill="#64748b">颜色：支持/反驳/失真/冲突/缺证；半透明表示未通过引文位置校验。</text>
+</svg>

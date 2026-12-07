@@ -1,0 +1,589 @@
+/* =========================================================================
+   共识图 · 公共事件叙事可视化 Agent — 会话式（ChatGPT 风格）界面
+   说明：本文件保留了原演示台的全部结果组件样式（状态徽标 / 覆盖率条 /
+   检索命中 / 时间线 / 受众标签 / 传播包 / 表格 / 日志），仅把「页面级
+   布局」替换为「侧栏 + 会话流 + 底部输入区」的会话式布局。
+   ========================================================================= */
+
+/* 设计令牌（CSS 变量）：集中管理配色、圆角、阴影与侧栏宽度。
+   改主题时优先改这里，下面的区块规则只引用变量，不重复写颜色值。 */
+:root {
+  --bg: #0f172a;
+  --panel: #ffffff;
+  --ink: #1e293b;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --brand: #0e7490;
+  --brand2: #155e75;
+  --ok: #16a34a;
+  --info: #0284c7;
+  --warn: #ea580c;
+  --danger: #dc2626;
+  --radius: 14px;
+
+  /* 会话界面新增变量 */
+  --side-w: 288px;
+  --side-bg: #0b1220;
+  --side-ink: #cbd5e1;
+  --side-line: #1e293b;
+  --side-active: #164e63;
+  --chat-bg: #f6f8fb;
+  --bubble-me: #0e7490;
+  --bubble-ai: #ffffff;
+  --shadow-1: 0 1px 3px rgba(15, 23, 42, .06);
+  --shadow-2: 0 6px 24px rgba(15, 23, 42, .10);
+}
+
+/* 基础重置：统一盒模型，并让 html/body 撑满视口，供两栏布局使用 */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--chat-bg);
+  color: var(--ink);
+}
+
+/* ============================== 总体骨架 ==============================
+   两栏网格：左列固定侧栏宽度，右列自适应剩余空间；整页不允许外层滚动，
+   滚动只发生在消息流和会话列表内部。
+   ==================================================================== */
+.app {
+  display: grid;
+  grid-template-columns: var(--side-w) 1fr;
+  height: 100vh;
+  overflow: hidden;
+  transition: grid-template-columns .22s ease;
+}
+/* 收起：列宽归零 + 侧栏整体左移。
+   注意：侧栏自身必须 overflow:hidden，否则列宽归零后其子元素的
+   内边距/最小内容宽度会溢出到右侧会话区（表现为“收起后仍有内容漏出”）。 */
+.app.side-collapsed { grid-template-columns: 0 1fr; }
+.app.side-collapsed .sidebar {
+  transform: translateX(-100%);
+  border-right-color: transparent;
+}
+
+/* ============================== 左：侧栏 ============================== */
+.sidebar {
+  background: var(--side-bg);
+  color: var(--side-ink);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;              /* 关键：防止收起时子元素溢出到会话区 */
+  border-right: 1px solid var(--side-line);
+  transition: transform .22s ease;
+}
+/* 品牌与“新对话”按钮 */
+.side-head { padding: 14px 14px 8px; }
+.brand { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+.logo { font-size: 19px; font-weight: 800; letter-spacing: 1px; color: #fff; }
+.sub { font-size: 12px; opacity: .7; }
+.new-chat {
+  width: 100%;
+  border: 1px solid #334155;
+  background: #111c2f;
+  color: #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.new-chat:hover { background: #16233a; border-color: #475569; }
+
+/* 会话搜索框：深色底 + 聚焦高亮，与侧栏整体风格一致 */
+.side-filter { padding: 4px 14px 10px; }
+.side-filter input {
+  width: 100%;
+  background: #0f1a2d;
+  border: 1px solid #26344b;
+  color: #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.side-filter input::placeholder { color: #64748b; }
+.side-filter input:focus { outline: 2px solid #22d3ee33; border-color: #0e7490; }
+
+/* 会话列表：可独立滚动，选中项用品牌色背景标记；悬停时才显示重命名/删除 */
+.session-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.session-item:hover { background: #111c2f; }
+.session-item.on { background: var(--side-active); border-color: #0e7490; }
+.session-main { min-width: 0; flex: 1; }
+.session-title {
+  font-size: 13.5px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-time { font-size: 11px; color: #7c8ba1; margin-top: 2px; }
+.session-ops { display: none; gap: 4px; }
+.session-item:hover .session-ops { display: flex; }
+.icon-btn {
+  border: 1px solid #334155;
+  background: #0f1a2d;
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.icon-btn:hover { background: #1c2b45; }
+
+/* 侧栏底部：LLM / 检索能力徽标 + 收起按钮 */
+.side-foot {
+  border-top: 1px solid var(--side-line);
+  padding: 10px 12px 12px;
+}
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.badge {
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: #cbd5e1;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-foot-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.muted-note { font-size: 11px; color: #7c8ba1; }
+
+/* ============================== 右：会话主区 ==============================
+   主区自身是纵向 flex：标题栏 + 可滚动消息流 + 固定底部输入区。
+   背景的两层径向渐变只做视觉点缀，不承载任何交互含义。
+   ====================================================================== */
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  background:
+    radial-gradient(1200px 400px at 15% -10%, #e6f4f8 0%, transparent 60%),
+    radial-gradient(900px 380px at 100% 0%, #eef2ff 0%, transparent 55%),
+    var(--chat-bg);
+}
+/* 标题栏：半透明毛玻璃吸顶，承载会话名与全局操作按钮 */
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.chat-title-wrap { flex: 1; min-width: 0; }
+.chat-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-actions { display: flex; gap: 8px; }
+
+/* ------------------------------ 消息流 ------------------------------
+   每条消息 = 头像 + 气泡；用户消息用 row-reverse 靠右。
+   助手气泡内部还会由 app.js 动态插入三类结构：
+   .progress（SSE 进度）、.result（输出与过程折叠区）、.msg-actions（反馈/复制）。
+   ------------------------------------------------------------------ */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 22px 18px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scroll-behavior: smooth;
+}
+/* 单条消息：统一最大宽度居中，并用轻微上浮动画提示新消息到达 */
+.msg { display: flex; gap: 10px; max-width: 980px; width: 100%; margin: 0 auto; animation: rise .18s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* 头像：助手用品牌渐变，用户用深灰渐变，靠颜色区分角色 */
+.avatar {
+  flex: 0 0 32px;
+  width: 32px; height: 32px;
+  border-radius: 9px;
+  display: grid; place-items: center;
+  font-size: 13px; font-weight: 700; color: #fff;
+  background: linear-gradient(140deg, #0e7490, #164e63);
+  box-shadow: var(--shadow-1);
+}
+.msg.user { flex-direction: row-reverse; }
+.msg.user .avatar { background: linear-gradient(140deg, #334155, #0f172a); }
+
+/* 气泡：助手气泡占满剩余宽度（结果区内容较多），用户气泡限制最大宽度并保留换行 */
+.bubble {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 16px;
+  padding: 12px 15px;
+  box-shadow: var(--shadow-1);
+  background: var(--bubble-ai);
+  border: 1px solid var(--line);
+  line-height: 1.7;
+  font-size: 14.5px;
+}
+.msg.user .bubble {
+  background: var(--bubble-me);
+  border-color: var(--brand2);
+  color: #fff;
+  max-width: min(680px, 78%);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg.assistant .bubble { flex: 1; }
+.msg-time { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.msg.user .msg-time { color: #cffafe; }
+
+/* ------------------------------ 执行进度 ------------------------------
+   对应 SSE 的 node 事件流：每来一个节点就追加一条 li。
+   li.active = 当前正在执行；li.done = 已完成；li.loop = 发布闸门触发的
+   自动修订回路（revision 节点），用橙色与正常步骤区分。
+   ------------------------------------------------------------------ */
+.progress { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #f8fafc; }
+/* 进度标题行：旋转指示器 + 当前阶段文案 */
+.progress-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--brand2); }
+.spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid #bae6fd; border-top-color: var(--brand);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+/* 运行结束：成功转绿、失败转红，并停止旋转动画 */
+.progress.done .spinner { animation: none; border-color: var(--ok); border-top-color: var(--ok); }
+.progress.error .spinner { animation: none; border-color: var(--danger); border-top-color: var(--danger); }
+/* 进度条目：左侧色条表示状态，当前项浅青底突出 */
+.progress-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.progress-list li { padding: 7px 12px; border-left: 4px solid var(--line); background: #fff; border-radius: 8px; font-size: 13.5px; }
+.progress-list li.done { border-color: var(--ok); }
+.progress-list li.active { border-color: var(--brand); background: #ecfeff; }
+.progress-list li.loop { border-color: var(--warn); background: #fff7ed; }
+/* 进度日志：SSE log 事件的长文本，限高后内部滚动，避免撑开气泡 */
+.progress-log { margin-top: 8px; font-size: 12px; color: var(--muted); white-space: pre-wrap; max-height: 120px; overflow: auto; }
+
+/* ------------------------------ 结果区 ------------------------------
+   由 result 事件驱动渲染，结构分两层：
+   · .output-wrap：先给结论性输出（受众内容匹配、可视化传播包）；
+   · .proc-wrap：再放事实核查、时间线、检索来源等过程材料，默认折叠。
+   这样读者先看到“能用的产出”，需要追溯时再展开依据。
+   ------------------------------------------------------------------ */
+.result { margin-top: 4px; }
+/* 澄清提示：计划阶段发现信息不足时，Agent 要求用户补充的追问块 */
+.clarify {
+  border: 1px solid #fdba74;
+  background: #fff7ed;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 10px 0;
+}
+.clarify h3 { margin: 0 0 6px; font-size: 14px; color: #b45309; }
+.clarify ul { margin: 0; padding-left: 20px; font-size: 13.5px; }
+
+/* 可折叠章节（<details>）：summary 前的 ▸/▾ 由伪元素生成，隐藏浏览器默认三角 */
+.sect { border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; background: #fff; overflow: hidden; }
+.sect > details > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #f8fafc;
+  border-bottom: 1px solid transparent;
+  list-style: none;
+}
+.sect > details[open] > summary { border-bottom-color: var(--line); }
+.sect > details > summary::-webkit-details-marker { display: none; }
+.sect > details > summary::before { content: "▸ "; color: var(--brand); }
+.sect > details[open] > summary::before { content: "▾ "; }
+.sect-body { padding: 12px 14px; }
+.sect-body > *:first-child { margin-top: 0; }
+
+/* 输出内容：仅「五、受众内容匹配」与「六、可视化传播包」，独立呈现。
+   这两块是 Agent 最终交给用户使用的成品，所以放在最上方且默认展开。 */
+.output-wrap {
+  border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  margin: 10px 0; padding: 10px 12px 4px;
+}
+.output-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 2px 8px; }
+.output-title { font-weight: 700; color: var(--brand-2); font-size: 15px; margin-right: auto; }
+.out-sect { margin: 8px 0 10px; }
+.out-sect .out-title { font-weight: 700; font-size: 14px; padding: 8px 12px 0; }
+.out-sect .sect-body { padding: 8px 12px 12px; }
+
+/* 过程与依据：默认折叠隐藏。
+   里面装着事实核查表、传播时间线、检索命中、执行日志等“可追溯证据”，
+   与上方输出区形成“先结果、后过程”的阅读顺序。 */
+.proc-wrap {
+  border: 1px dashed var(--line); border-radius: 12px; background: #fbfcfe;
+  margin: 10px 0; padding: 0 10px 8px;
+}
+.proc-wrap > summary { cursor: pointer; list-style: none; padding: 10px 2px; font-size: 13px; color: var(--muted); }
+.proc-wrap > summary::-webkit-details-marker { display: none; }
+.proc-wrap > summary::before { content: "▸ "; color: var(--brand); }
+.proc-wrap[open] > summary::before { content: "▾ "; }
+.proc-wrap .sect { background: #fff; }
+
+/* ------------------------------ 消息操作 ------------------------------
+   气泡底部的复制/重跑/反馈按钮；用户气泡内需要反色处理以保证对比度。
+   ------------------------------------------------------------------ */
+.msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.msg.user .msg-actions { justify-content: flex-end; }
+.msg.user .msg-actions .ghost { color: #e0f2fe; border-color: rgba(255, 255, 255, .45); background: transparent; }
+.msg.user .msg-actions .ghost:hover { background: rgba(255, 255, 255, .14); }
+/* 操作结果提示（如“已复制/反馈已保存”），错误态转红 */
+.status-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.status-note.error { color: var(--danger); }
+
+/* ------------------------------ 欢迎 / 演示任务 ------------------------------
+   空会话时显示；演示卡片由 /api/demo-tasks 返回，点击后填入输入框，
+   作用相当于“预置输入 + 预置材料”的快捷入口。
+   ------------------------------------------------------------------------ */
+.welcome { max-width: 860px; margin: 4vh auto 0; text-align: center; }
+.welcome h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: .5px; }
+.welcome p { color: var(--muted); margin: 0 auto 18px; max-width: 620px; font-size: 14px; line-height: 1.8; }
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; text-align: left; }
+.demo-card {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+}
+.demo-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); border-color: #bae6fd; }
+.demo-card h3 { margin: 0 0 6px; font-size: 14px; color: var(--brand2); }
+.demo-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.demo-card .tag { display: inline-block; margin-top: 8px; font-size: 11.5px; color: #075985; background: #e0f2fe; border-radius: 999px; padding: 2px 9px; }
+
+/* ------------------------------ 输入区 ------------------------------
+   底部固定区域：输入框、高级选项（受众/平台/材料/两个开关）与运行状态。
+   输入内容最终被 app.js 组装成一次 SSE 请求的 payload。
+   ------------------------------------------------------------------ */
+.composer {
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, .92);
+  backdrop-filter: blur(6px);
+  padding: 10px 18px 12px;
+}
+/* 输入框外壳：聚焦时整圈高亮，模拟“已进入输入状态” */
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: 980px;
+  margin: 0 auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 8px 8px 8px 12px;
+  background: #fff;
+  box-shadow: var(--shadow-1);
+}
+.composer-box:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px #22d3ee22; }
+.composer-box textarea {
+  flex: 1;
+  border: none;
+  resize: none;
+  outline: none;
+  padding: 8px 2px;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+  max-height: 190px;
+  background: transparent;
+  color: var(--ink);
+}
+.composer-actions { display: flex; align-items: center; gap: 8px; }
+/* 输入区底部：左侧运行状态，右侧快捷键提示 */
+.composer-foot {
+  max-width: 980px;
+  margin: 6px auto 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+/* 高级选项面板：默认 .hidden 隐藏，由“⚙ 高级选项”按钮切换 */
+.adv-panel {
+  max-width: 980px;
+  margin: 0 auto 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-1);
+}
+.adv-label { display: block; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.adv-label textarea { margin-top: 6px; }
+
+/* ============================== 通用控件 ==============================
+   按钮 / 输入框 / 布局工具类的公共样式，供侧栏、输入区和动态内容复用。
+   .primary 用于主操作，.ghost 用于次级操作，.small 用于紧凑场景。
+   ==================================================================== */
+button {
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-family: inherit;
+}
+button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--brand2); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.ghost { background: transparent; border-color: #cbd5e1; color: #475569; }
+button.ghost:hover { background: #f1f5f9; }
+button.small { padding: 6px 11px; font-size: 12.5px; border-radius: 9px; }
+
+textarea, input[type="text"] {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+}
+textarea:focus, input:focus { outline: 2px solid #22d3ee33; border-color: var(--brand); }
+/* 表单行：标签在上、控件在下，狭窄时自动换行 */
+.row { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.row label { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.checkline { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); align-self: center; }
+.checkline input { width: auto; }
+/* 通用工具类：隐藏、弱提示、警示底色 */
+.hidden { display: none !important; }
+.hint { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+.warn { border-color: #fdba74; background: #fff7ed; }
+
+/* ========================= 结果组件（沿用原样式） =========================
+   这些样式服务 Agent 结果里的各类“证据与产出”，由 app.js 的渲染函数生成：
+   概览卡片 / 事实核查表 / 状态徽标 / 覆盖率条 / 检索命中 / 时间线 /
+   受众内容 / 可视化传播包 / 反馈记录。它们既出现在输出区，也出现在折叠的过程区。
+   ======================================================================== */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-1);
+}
+.card h2 { margin: 0 0 10px; font-size: 17px; }
+.meta-line { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; }
+.meta-line .badge-dark { background: #e2e8f0; color: #334155; padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+/* 计划摘要网格：展示规划阶段产出的关键约束（受众、平台、目标等） */
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.plan-grid .cell { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #f8fafc; }
+.plan-grid .cell b { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.plan-grid .cell span { font-size: 14px; }
+.ol { padding-left: 22px; }
+/* 通用表格：事实核查表、来源表等多处复用 */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #f1f5f9; font-weight: 600; white-space: nowrap; }
+/* 状态徽标：默认样式必须自带背景色，否则未识别的状态会出现“白字白底”不可见 */
+.st-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 12px; white-space: nowrap; vertical-align: middle; }
+.st-已确认 { background: var(--ok); color: #fff; }
+.st-基本确认 { background: var(--info); color: #fff; }
+.st-待核实 { background: var(--warn); color: #fff; }
+.st-存在争议 { background: #d97706; color: #fff; }
+.st-不应传播 { background: var(--danger); color: #fff; }
+.st-unknown { background: #e2e8f0; color: #334155; }
+.tl-src { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+/* 覆盖率条：来源覆盖率 / 未核实信息 / 泄漏 / 拦截率四类指标 */
+.coverage-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.coverage { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 13px; background: #f8fafc; }
+.coverage b { color: var(--brand2); }
+/* 检索命中卡片：标题 / 链接 / 摘要，对应采集阶段联网检索的结果 */
+.search-hit { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #f8fafc; }
+.search-hit .t { font-weight: 600; }
+.search-hit .u { color: var(--brand); font-size: 12px; word-break: break-all; }
+.search-hit .s { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.search-query { display: inline-block; background: #e0f2fe; color: #075985; border-radius: 999px; padding: 3px 10px; font-size: 12px; margin: 0 6px 6px 0; }
+/* 传播时间线：竖线与圆点由伪元素画出，.rumor 用红色标记争议/不应传播项 */
+.tl { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; background: #e2e8f0; }
+.tl li { position: relative; padding: 6px 0 6px 34px; }
+.tl li::before { content: ""; position: absolute; left: 3px; top: 13px; width: 12px; height: 12px; border-radius: 50%; background: var(--brand); border: 3px solid #bae6fd; }
+.tl li.rumor::before { background: var(--danger); border-color: #fecaca; }
+.tl .t { font-weight: 700; color: var(--brand2); }
+/* 受众标签页：切换不同受众版本的内容卡 */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.tab { border-radius: 999px; padding: 6px 14px; font-size: 13px; border: 1px solid #cbd5e1; background: #fff; }
+.tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+/* 受众版本正文：“五、受众内容匹配”的成品文案，保留换行 */
+.aud-body { border: 1px solid var(--line); border-radius: 12px; padding: 14px; white-space: pre-wrap; background: #f8fafc; font-size: 14px; line-height: 1.7; }
+/* 可视化传播包：事件卡 / 短视频脚本 / 海报文案等多卡片自适应网格 */
+.pkg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.pkg { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fff; }
+.pkg h4 { margin: 0 0 8px; font-size: 14px; color: var(--brand2); }
+.pkg .field { margin: 6px 0; font-size: 13px; }
+.pkg .field b { color: var(--muted); font-weight: 600; }
+.pkg .shot { font-size: 12px; color: #475569; border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 6px; }
+.pkg .shot.empty, .pkg .field.empty { color: var(--muted); font-style: italic; border-top: 0; }
+/* 高频问答：Q/A 各自成行，避免缺项或串行 */
+.pkg .qa { border-top: 1px dashed var(--line); padding: 6px 0 2px; margin-top: 4px; }
+.pkg .qa .q { font-weight: 600; color: var(--ink); font-size: 13px; }
+.pkg .qa .a { color: #475569; font-size: 12.5px; margin-top: 2px; white-space: pre-line; }
+/* 原生 details 兜底样式：用于简单的“展开查看”区域 */
+details { margin-top: 8px; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+/* 原始 JSON 预览：深色代码块，限高滚动 */
+pre { background: #0f172a; color: #cbd5e1; padding: 12px; border-radius: 10px; overflow: auto; font-size: 12px; max-height: 360px; }
+
+/* 反馈（原页面被注释掉的功能，此处以消息内联形式恢复）
+   对应 /api/events/{id}/feedback：点赞/点踩 + 文字意见，提交后把历史反馈列在下方。 */
+.fb { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.fb-row { display: flex; gap: 8px; }
+.fb-row input { flex: 1; }
+.fb-list { margin-top: 8px; }
+.fb-list .fb-item { border-top: 1px dashed var(--line); padding: 6px 0; font-size: 13px; }
+.fb-list .m { color: var(--danger); font-size: 12px; }
+
+/* ============================== 滚动条 / 响应式 ==============================
+   自定义细滚动条（仅 WebKit）；900px 以下侧栏改为抽屉式覆盖，默认移出屏幕，
+   由 .side-open / .side-collapsed 控制显隐，主区变为单列。
+   ========================================================================== */
+.messages::-webkit-scrollbar, .session-list::-webkit-scrollbar, pre::-webkit-scrollbar { width: 10px; height: 10px; }
+.messages::-webkit-scrollbar-thumb, .session-list::-webkit-scrollbar-thumb, pre::-webkit-scrollbar-thumb {
+  background: #cbd5e1; border-radius: 999px; border: 2px solid transparent; background-clip: content-box;
+}
+.session-list::-webkit-scrollbar-thumb { background: #334155; background-clip: content-box; }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(84vw, var(--side-w));
+    z-index: 40;
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-2);
+  }
+  .app.side-open .sidebar { transform: none; }
+  .app.side-collapsed .sidebar { transform: translateX(-100%); }
+  .msg.user .bubble { max-width: 88%; }
+  .chat-head { padding: 8px 12px; }
+  .messages { padding: 14px 12px 6px; }
+  .composer { padding: 8px 12px 10px; }
+}

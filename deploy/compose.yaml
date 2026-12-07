@@ -1,0 +1,19 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: gongshitu:1.1.0
+    ports:
+      - "8000:8000"
+    # 可选：存在 ../.env 时自动注入；不存在则以 mock 模式启动
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8000"
+    volumes:
+      - ../data:/app/data
+      - ../outputs:/app/outputs
+    restart: unless-stopped

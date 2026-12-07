@@ -1,0 +1,8 @@
+# 运行时依赖（Python >= 3.11）。
+# 开发与测试依赖见 requirements-dev.txt；二者版本范围与 pyproject.toml 保持一致。
+fastapi>=0.115
+uvicorn>=0.30
+langgraph>=0.2.60
+# RAG：BGE 中文 embedding（ONNX，无需 torch）+ FAISS 向量索引；无模型时自动回退 hash
+fastembed>=0.9
+faiss-cpu>=1.9

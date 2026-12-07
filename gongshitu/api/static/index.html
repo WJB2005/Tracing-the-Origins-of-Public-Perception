@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  公共事件叙事可视化 Agent · 主工作台（纯静态 HTML，无框架）
+  ----------------------------------------------------------------------------
+  这个页面本身只负责“摆放区域”，真正的交互和渲染都在 /app.js 里：
+    · 后端接口：/api/config（模型/检索能力检测）、/api/demo-tasks（演示任务）、
+      /api/events/run/stream（SSE 流式执行）、/api/events/{id}/feedback（反馈留档）。
+    · 一次“发送”= 一次 Agent 运行（run），对应总控图里的一串节点。
+  ----------------------------------------------------------------------------
+  界面区域 ↔ Agent 阶段对照（读代码时可以先看这里）：
+    1. 左侧会话栏：历史运行记录的索引，数据存在浏览器 localStorage，
+       只做导航，不参与推理。
+    2. 顶部标题栏：当前会话名称、运行状态副标题与全局操作（折叠/清空）。
+    3. 消息流：
+       - 用户气泡 = 提交的任务输入；
+       - 进度区 = SSE 的 node 事件逐条推进，对应 wf01_plan → wf02/03/04/05/06/07
+         七个工作流，以及 review_gate（发布闸门）、revision（自动修订回路）、
+         finalize（收尾）；loop 样式专门标记“修订回路”。
+       - 结果区 = SSE 的 result 事件渲染：先展示“输出”（受众内容匹配、
+         可视化传播包），过程材料（事实核查、时间线、检索来源）默认折叠。
+    4. 底部输入区：把任务文本、受众、平台、粘贴材料组装成请求体，
+       是 Agent 的“接收意图 + 规划”入口；高级选项决定资料是否自动联网检索。
+  ============================================================================
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>共识图 · 公共事件叙事可视化 Agent</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>" />
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============================ 左：会话侧栏 ============================
+       对应“历史运行记录”的导航，不是 Agent 推理阶段。
+       app.js 从 localStorage 读取会话列表并渲染到 #sessionList；
+       每条会话保存了用户输入与后端返回的完整 event，点开即可回放整次运行。
+       ==================================================================== -->
+  <aside class="sidebar" id="sidebar">
+    <!-- 品牌区 + 新建会话：新建只清空当前上下文，不会调用后端 -->
+    <div class="side-head">
+      <div class="brand">
+        <span class="logo">共识图</span>
+        <span class="sub">公共事件叙事可视化</span>
+      </div>
+      <button id="newChatBtn" class="new-chat" type="button">＋ 新对话</button>
+    </div>
+
+    <!-- 会话搜索：在前端对 localStorage 中的会话标题做过滤 -->
+    <div class="side-filter">
+      <input id="sessionFilter" type="text" placeholder="搜索会话…" aria-label="搜索会话" />
+    </div>
+
+    <!-- 会话列表容器：由 app.js 动态生成，每项带重命名/删除操作 -->
+    <nav class="session-list" id="sessionList" aria-label="会话列表"></nav>
+
+    <!-- 侧栏底部：两个徽标来自 /api/config，显示 LLM 与联网检索是否可用 -->
+    <div class="side-foot">
+      <div class="badges">
+        <span id="llmBadge" class="badge">LLM：检测中…</span>
+        <span id="searchBadge" class="badge">搜索：检测中…</span>
+      </div>
+      <div class="side-foot-row">
+        <button id="collapseSidebar" class="ghost small" type="button">‹ 收起</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============================ 右：会话主区 ============================
+       一次运行从“输入”到“结果”的完整舞台：
+       任务 → SSE 进度（七个工作流 + 发布闸门/自动修订）→ 输出优先的结果区。
+       ==================================================================== -->
+  <main class="chat">
+    <!-- 标题栏：显示会话名与运行状态；“全部折叠/清空对话”只影响前端展示 -->
+    <header class="chat-head">
+      <button id="openSidebar" class="ghost small hidden" type="button" aria-label="展开侧栏">›</button>
+      <div class="chat-title-wrap">
+        <div class="chat-title" id="chatTitle">新对话</div>
+        <div class="chat-sub" id="chatSub">描述公共事件与传播目标，Agent 会按总控图逐步执行</div>
+      </div>
+      <div class="chat-actions">
+        <button id="toggleAllBtn" class="ghost small" type="button" title="展开 / 折叠结果各章节">全部折叠</button>
+        <button id="clearChatBtn" class="ghost small" type="button">清空对话</button>
+      </div>
+    </header>
+
+    <!-- 消息流容器：内容全部由 app.js 动态插入，一条助手消息内部含两层——
+         1) .progress 进度区：消费 /api/events/run/stream 的 SSE node/log 事件，
+            依次点亮 wf01_plan、wf02_collect、wf03_factcheck、wf04_model、
+            wf05_narrate、wf06_visual、wf07_review，以及 review_gate（发布闸门）、
+            revision（自动修订回路，用 .loop 标记）、finalize（收尾）；
+         2) .result 结果区：消费 result 事件，按“输出优先、过程折叠”组织内容。 -->
+    <div class="messages" id="messages" role="log" aria-live="polite"></div>
+
+    <!-- ============================ 底部输入区 ============================
+         这是 Agent 的输入入口：输入框文本 + 受众/平台/材料会被组装成
+         event_request / audiences / platforms / source_materials，POST 给
+         /api/events/run/stream。高级选项只影响请求参数，不改变界面结构。 -->
+    <div class="composer">
+      <!-- 高级选项面板：受众/平台会作为规划约束传给 wf01_plan；
+           粘贴材料进入 source_materials，交给采集与核查阶段；
+           两个勾选框控制“资料为空时是否联网检索”和“是否使用演示案例资料”。 -->
+      <div class="adv-panel hidden" id="advPanel">
+        <div class="row">
+          <label>受众（逗号分隔，为空时自动推断）
+            <input id="audienceInput" type="text" placeholder="学生, 家长, 媒体记者" />
+          </label>
+          <label>平台
+            <input id="platformInput" type="text" placeholder="微信公众号, 短视频平台" />
+          </label>
+        </div>
+        <label class="adv-label">事件资料（可选，逐行粘贴：官方通报 / 媒体报道 / 现场材料 / 网传说法；建议带 [官方通报] [媒体报道] 等来源标签。不填则自动联网搜索）
+          <textarea id="materialInput" rows="3"
+            placeholder="[官方通报] ……&#10;[媒体报道] ……&#10;[网络流传] 网传……"></textarea>
+        </label>
+        <div class="row">
+          <label class="checkline">
+            <input id="searchToggle" type="checkbox" checked />
+            资料为空时自动联网检索
+          </label>
+          <label class="checkline">
+            <input id="useCaseToggle" type="checkbox" checked />
+            使用演示案例内置资料
+          </label>
+        </div>
+      </div>
+
+      <!-- 主输入框：Enter 发送、Shift+Enter 换行；“停止”会中断前端 SSE 连接 -->
+      <div class="composer-box">
+        <textarea id="taskInput" rows="1"
+          placeholder="输入公共事件与传播需求…  Enter 发送，Shift+Enter 换行"></textarea>
+        <div class="composer-actions">
+          <button id="advToggle" class="ghost small" type="button">⚙ 高级选项</button>
+          <button id="stopBtn" class="ghost small hidden" type="button">■ 停止</button>
+          <button id="runBtn" class="primary" type="button">发送 ↑</button>
+        </div>
+      </div>
+      <!-- 运行状态提示：由 app.js 在运行/完成/失败时更新文案 -->
+      <div class="composer-foot">
+        <span id="runState">就绪</span>
+        <span class="tip">Enter 发送 · Shift+Enter 换行</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 全部交互逻辑：会话持久化、SSE 读取与进度/结果渲染、反馈提交都在这一个文件里 -->
+<script src="/app.js"></script>
+</body>
+</html>

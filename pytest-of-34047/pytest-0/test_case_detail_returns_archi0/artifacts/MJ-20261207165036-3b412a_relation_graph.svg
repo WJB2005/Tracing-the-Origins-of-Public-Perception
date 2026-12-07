@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="356" viewBox="0 0 900 356" font-family="system-ui, sans-serif">
+<rect width="900" height="356" fill="#ffffff"/>
+<text x="20" y="30" font-size="16" font-weight="600" fill="#0f172a">来源关系图（材料数量 ≠ 独立证据数量）</text>
+<rect x="20" y="56" width="860" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<rect x="20" y="56" width="6" height="58" rx="3" fill="#0284c7"/>
+<text x="40" y="78" font-size="13" font-weight="600" fill="#0f172a">教务处通知</text>
+<text x="40" y="98" font-size="11" fill="#64748b">SNAP-20261207165036-b93fcd｜状态 manual｜发布 2026-10-08 09:00｜抓取 2026-12-07T16:50:36+08:00</text>
+<rect x="20" y="130" width="860" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<rect x="20" y="130" width="6" height="58" rx="3" fill="#0284c7"/>
+<text x="40" y="152" font-size="13" font-weight="600" fill="#0f172a">院系教学安排说明</text>
+<text x="40" y="172" font-size="11" fill="#64748b">SNAP-20261207165036-236221｜状态 manual｜发布 2026-10-08 14:00｜抓取 2026-12-07T16:50:36+08:00</text>
+<rect x="20" y="204" width="860" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<rect x="20" y="204" width="6" height="58" rx="3" fill="#0284c7"/>
+<text x="40" y="226" font-size="13" font-weight="600" fill="#0f172a">媒体转述</text>
+<text x="40" y="246" font-size="11" fill="#64748b">SNAP-20261207165036-7da058｜状态 manual｜发布 2026-10-09 10:00｜抓取 2026-12-07T16:50:36+08:00</text>
+<rect x="20" y="278" width="860" height="58" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+<rect x="20" y="278" width="6" height="58" rx="3" fill="#ea580c"/>
+<text x="40" y="300" font-size="13" font-weight="600" fill="#0f172a">网传说法</text>
+<text x="40" y="320" font-size="11" fill="#64748b">SNAP-20261207165036-2e7494｜状态 abstract｜发布 2026-10-09 12:00｜抓取 2026-12-07T16:50:36+08:00</text>
+<line x1="14" y1="85" x2="14" y2="233" stroke="#0e7490" stroke-width="2"/>
+<text x="18" y="159" font-size="10" fill="#0e7490">转载/来源标注 0.90</text>
+<text x="20" y="346" font-size="11" fill="#64748b">实线=确定关系；虚线=疑似同源候选（不作为确定传播边）；仅时间先后不建立关系。</text>
+</svg>

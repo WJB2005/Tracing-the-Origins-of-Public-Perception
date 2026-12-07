@@ -1,0 +1,194 @@
+/* =========================================================================
+   明鉴清源 · 证据溯源界面样式
+   布局：左侧固定导航栏 + 右侧主区（首页 / 调查页）+ 底部固定提交栏。
+   下方按「变量 → 侧栏 → 主区 → 主张与证据 → 图表 → 输入区 → 弹窗 → 响应式」
+   分段，每段前的注释说明该段在界面和 Agent 流程中的用途。
+   ========================================================================= */
+
+/* 设计令牌：配色、圆角与阴影统一从这里取值 */
+:root {
+  --bg: #f6f8fb; --panel: #fff; --ink: #17233d; --muted: #6b7a90; --line: #e3e8f0;
+  --brand: #0f5c8c; --brand-2: #0b4a72; --ok: #16803c; --info: #0b6ea8; --warn: #c2620a;
+  --danger: #b3261e; --radius: 12px; --shadow: 0 1px 3px rgba(15, 23, 42, .07);
+}
+/* 基础重置 + 页面骨架：body 用横向 flex 承载“侧栏 + 主区” */
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex; min-height: 100vh;
+}
+/* ---------------- 侧栏 ----------------
+   历史调查导航：吸顶、独立滚动，白色文字配深蓝底。
+   不参与 Agent 推理，只是“以前跑过的会话”的入口。 */
+.sidebar {
+  width: 260px; flex: 0 0 260px; background: #0d2137; color: #e6eef7;
+  padding: 16px 14px; display: flex; flex-direction: column; gap: 12px;
+  position: sticky; top: 0; height: 100vh; overflow: auto;
+}
+/* 品牌区与导航标题 */
+.brand .logo { font-size: 20px; font-weight: 800; letter-spacing: 2px; }
+.brand .tagline { font-size: 12px; color: #93a8c2; margin-top: 2px; }
+.nav-title { font-size: 12px; color: #8ba0ba; margin-top: 6px; }
+/* 主按钮：新建调查、提交调查等主动作 */
+button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+button.primary:hover { background: var(--brand-2); }
+.sidebar button.primary { width: 100%; }
+/* 历史会话列表：每项显示标题与“状态｜主张数｜时间” */
+.session-list { display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.session {
+  background: #12304d; border: 1px solid #1d4165; border-radius: 10px; padding: 8px 10px;
+  cursor: pointer; font-size: 13px;
+}
+.session:hover { background: #17405f; }
+.session .t { font-weight: 600; display: block; margin-bottom: 4px; }
+.session .s { font-size: 11px; color: #9db2ca; }
+/* 侧栏底部：文档与演示台的外链 */
+.sidebar-foot { margin-top: auto; font-size: 12px; color: #8ba0ba; display: flex; gap: 6px; }
+.sidebar-foot a { color: #9fc7ea; }
+/* ---------------- 主区 ----------------
+   首页与调查页共用同一块区域；底部留出 220px，避免内容被固定提交栏遮住。 */
+.main { flex: 1; padding: 24px 28px 220px; max-width: 1120px; }
+/* 标题与引导文案 */
+h1 { font-size: 22px; margin: 0 0 8px; }
+.lead { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 0 0 12px; }
+.section-title { font-size: 16px; margin: 20px 0 10px; }
+/* 首页双栏：能力说明 / 边界说明，窄屏时由响应式规则改单列 */
+.home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+/* 示例卡片：点击后自动填充问题与材料，相当于预置好的 Agent 输入 */
+.sample {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px; cursor: pointer; box-shadow: var(--shadow);
+}
+.sample:hover { border-color: var(--brand); }
+.sample .label { font-weight: 700; margin-bottom: 6px; }
+.sample .q { font-size: 13px; color: var(--muted); line-height: 1.6; }
+/* 通用卡片：结论概览、主张、图表、来源、批次等区块的外壳 */
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow);
+}
+.card h2 { font-size: 16px; margin: 0 0 10px; }
+.card h3 { font-size: 14px; margin: 0 0 8px; }
+.card.soft { background: #fbfdff; }
+.card ul { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: #31435c; }
+/* 案件头：左侧元信息、右侧“开始调查/导出/补充材料”操作组 */
+.case-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
+.case-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* 通用按钮与表单控件：圆角浅灰边框，悬停时边框变品牌色 */
+button {
+  font: inherit; padding: 8px 14px; border-radius: 9px; border: 1px solid #cbd5e1;
+  background: #fff; color: var(--ink); cursor: pointer;
+}
+button:hover { border-color: var(--brand); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+input[type="text"], input[type="number"], textarea, .search {
+  font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 9px;
+  background: #fff; color: var(--ink); width: 100%;
+}
+textarea { resize: vertical; }
+search, .search { background: #0f2b45; border-color: #1d4165; color: #e6eef7; }
+/* 案件元信息小标签：案件号、状态、时间范围、主张数等 */
+.meta-line { display: flex; gap: 8px; flex-wrap: wrap; }
+.meta-line span { background: #eef3f9; border-radius: 999px; padding: 3px 10px; font-size: 12px; color: #3c526e; }
+/* 结论概览统计条：主张/有依据/未解决/材料/来源簇等计数 */
+.coverage-strip { display: flex; gap: 8px; flex-wrap: wrap; }
+.coverage { background: #f1f6fb; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 13px; }
+.coverage b { color: var(--brand-2); }
+/* 调查进度：SSE 每来一个 node 事件就追加一条 step；
+   .active 表示当前步骤，.done 表示已完成 */
+.progress { display: flex; flex-direction: column; gap: 6px; }
+.progress .step {
+  border-left: 4px solid var(--line); background: #f8fafc; border-radius: 8px;
+  padding: 8px 12px; font-size: 13px;
+}
+.progress .step.active { border-color: var(--brand); background: #eef6fd; }
+.progress .step.done { border-color: var(--ok); }
+/* 提醒条：创建调查时后端返回的补充信息提示 */
+.warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: var(--radius);
+  padding: 12px 16px; margin-bottom: 14px; font-size: 13px; }
+/* 弱提示文本与隐藏工具类 */
+.hint { color: var(--muted); font-size: 12px; }
+.hidden { display: none !important; }
+/* ---------------- 主张与证据 ----------------
+   一条原子主张 = 主张文本 + 要素(dims) + 结论徽标 + 证据行 + 失真提示 + 复核按钮。
+   这里也复用了 .claim 来渲染“原文/转述对照”卡片。 */
+.claim { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.claim .head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.claim .text { font-weight: 700; }
+.claim .dims { font-size: 12px; color: var(--muted); margin: 6px 0; line-height: 1.7; }
+/* 结论徽标：颜色由 JS 按状态映射（ok/info/warn/danger），默认灰底保底可见 */
+.badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px;
+  background: #e2e8f0; color: #334155; white-space: nowrap; }
+.badge.ok { background: var(--ok); color: #fff; }
+.badge.info { background: var(--info); color: #fff; }
+.badge.warn { background: var(--warn); color: #fff; }
+.badge.danger { background: var(--danger); color: #fff; }
+/* 证据行：快照号、段落偏移、位置校验、权重等元信息 + 查看原文入口 */
+.evidence { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; font-size: 13px; }
+.evidence .quote { background: #f8fafc; border-left: 3px solid #cbd5e1; padding: 6px 10px; margin: 6px 0;
+  white-space: pre-wrap; }
+.evidence .meta { color: var(--muted); font-size: 12px; }
+.evidence a { color: var(--brand); }
+/* 失真提示：范围扩大、条件遗漏等，橙色虚线框强调但不判死 */
+.distort { background: #fff7ed; border: 1px dashed #fdba74; border-radius: 10px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+/* 原文/转述左右对照：窄屏时由响应式规则改为上下排列 */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compare > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13px; }
+.compare .col-title { font-weight: 700; margin-bottom: 6px; color: var(--brand-2); }
+/* 人工复核区：三个决策按钮 + 必填意见输入框，提交到 /review 接口 */
+.review-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+.review-actions input { flex: 1; min-width: 160px; }
+/* ---------------- 图表 ----------------
+   三张图由后端渲染成 SVG，前端只切换图片地址；
+   标签页的 .on 由 JS 控制，表示当前选中的图。 */
+.chart-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.tab { border-radius: 999px; font-size: 13px; }
+.tab.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* 图表容器：图片超宽时内部滚动，不撑破卡片 */
+.chart-box { overflow: auto; }
+.chart-box img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+/* 快照来源表：表头浅灰底，单元格顶部对齐便于放长文本 */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: #f1f5f9; }
+/* ---------------- 底部输入 ----------------
+   固定在视口底部、左侧让出侧栏宽度；这里承载问题输入、范围、高级参数
+   与材料编辑器，提交时由 app.js 组装成 POST /api/mj/cases 的请求体。 */
+.composer { position: fixed; left: 260px; right: 0; bottom: 0; background: rgba(255,255,255,.97);
+  border-top: 1px solid var(--line); padding: 12px 28px; box-shadow: 0 -2px 10px rgba(15,23,42,.05); }
+.composer-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+/* 参数行：范围输入、联网开关、高级选项、提交按钮，窄屏自动换行 */
+.composer-rows { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.composer-rows label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
+.composer-rows label.chk { flex-direction: row; align-items: center; gap: 6px; min-width: auto; }
+/* 高级选项网格：补查轮数 / 工具预算 / 来源上限 / 主张上限 */
+.advanced { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+/* 材料编辑器：标题/链接两列，正文与按钮跨两列 */
+.material-editor { border-top: 1px dashed var(--line); padding-top: 8px; }
+.material-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+.material-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.material-rows textarea, .material-rows button { grid-column: span 2; }
+/* 已添加材料胶囊：编号 + 标题 + 移除按钮 */
+.material-list { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.material-chip { background: #eef3f9; border: 1px solid var(--line); border-radius: 999px;
+  padding: 4px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.material-chip button { padding: 0 6px; border-radius: 999px; font-size: 12px; }
+/* ---------------- 弹窗 ----------------
+   全屏遮罩 + 居中白卡，用于证据原文、版本对比与导出列表；
+   .hidden 控制显隐，点击遮罩空白处也会关闭。 */
+.modal { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex; align-items: center;
+  justify-content: center; padding: 20px; z-index: 50; }
+.modal-body { background: #fff; border-radius: var(--radius); max-width: 860px; width: 100%;
+  max-height: 80vh; overflow: auto; padding: 20px; position: relative; }
+.modal-close { position: absolute; top: 10px; right: 12px; border: none; font-size: 20px; background: none; }
+/* ---------------- 响应式：移动端单列 ----------------
+   900px 以下：侧栏变成普通区块，主区单列，提交栏贴左并加大底部留白。 */
+@media (max-width: 900px) {
+  body { flex-direction: column; }
+  .sidebar { width: 100%; flex: none; height: auto; position: static; }
+  .main { padding: 18px 16px 260px; }
+  .home-grid, .compare, .material-rows { grid-template-columns: 1fr; }
+  .composer { left: 0; }
+}

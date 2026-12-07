@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gongshitu"
+version = "1.1.0"
+description = "共识图 / 明鉴清源：公共事件叙事可视化与证据溯源 Agent"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "langgraph>=0.2.60",
+    "fastembed>=0.9",
+    "faiss-cpu>=1.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+    "ruff>=0.6",
+]
+
+# 本项目以源码目录方式运行（knowledge/ 位于仓库根目录），不发布 wheel。
+# 这里的打包配置只服务于开发环境的 `pip install -e .`。
+[tool.setuptools]
+packages = [
+    "gongshitu",
+    "gongshitu.api",
+    "gongshitu.rag",
+    "gongshitu.agent",
+    "gongshitu.eval",
+    "mingjian",
+]
+
+[tool.setuptools.package-data]
+"gongshitu.api" = ["static/*"]
+mingjian = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = [".venv", "data", "outputs", "docs", "dist", "build", ".test_tmp", "pip-*"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = ["E501"]
+
+[tool.coverage.run]
+source = ["gongshitu", "mingjian"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+]

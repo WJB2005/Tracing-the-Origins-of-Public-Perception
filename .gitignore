@@ -1,0 +1,37 @@
+# ---- 密钥与本地配置（严禁提交） ----
+.env
+.env.local
+.env.*.local
+
+# 含真实团队/学校信息的设计文档，不随仓库发布
+docs/mingjian-design-extract.txt
+
+# ---- 运行时数据与产物（运行时自动创建，不入库） ----
+data/*
+outputs/*
+*.db
+*.sqlite3
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+.coverage
+htmlcov/
+.test_tmp/
+*.log
+
+# ---- 本地备份（不随仓库分发）----
+.backup/
+
+# ---- IDE / OS ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
