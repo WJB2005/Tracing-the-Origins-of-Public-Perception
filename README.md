@@ -4,12 +4,13 @@
 
 面向媒体与公共机构的 AI Agent 工作台：一条业务线做**事件叙事可视化**，另一条做**说法级证据溯源与事实澄清**。两条业务线共享 LLM、联网检索、RAG、配置与服务层，但各自有独立的数据模型、接口与页面。
 
-[!\[Python](https://img.shields.io/badge/python-3.11+-3776AB?logo=python\&logoColor=white)](https://www.python.org/)
-[!\[FastAPI](https://img.shields.io/badge/FastAPI-0.143-009688?logo=fastapi\&logoColor=white)](https://fastapi.tiangolo.com/)
-[!\[LangGraph](https://img.shields.io/badge/LangGraph-1.x-1C3C3C)](https://langchain-ai.github.io/langgraph/)
-[!\[Tests](https://img.shields.io/badge/tests-116%20passed-2ea44f)](#质量与测试)
+[![Python](https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.143-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-1.x-1C3C3C)](https://langchain-ai.github.io/langgraph/)
+[![Tests](https://img.shields.io/badge/tests-116%20passed-2ea44f)](#质量与测试)
+[![CI](https://github.com/WJB2005/gongshitu/actions/workflows/ci.yml/badge.svg)](https://github.com/WJB2005/gongshitu/actions/workflows/ci.yml)
 
-\---
+---
 
 ## 为什么做这个项目
 
@@ -35,18 +36,18 @@
 
 ```mermaid
 flowchart LR
-    U\[用户请求] --> S\[总控图 LangGraph]
-    S --> W1\[wf01 需求理解与规划]
-    W1 -->|资料不足| C\[最小必要追问]
-    W1 -->|资料充足| W2\[wf02 采集与来源分级]
-    W2 --> W3\[wf03 事实核查与证据链]
-    W3 --> W4\[wf04 事件图谱建模]
-    W4 --> W5\[wf05 多受众叙事]
-    W5 --> W6\[wf06 可视化传播包]
-    W6 --> W7\[wf07 风险审校]
+    U[用户请求] --> S[总控图 LangGraph]
+    S --> W1[wf01 需求理解与规划]
+    W1 -->|资料不足| C[最小必要追问]
+    W1 -->|资料充足| W2[wf02 采集与来源分级]
+    W2 --> W3[wf03 事实核查与证据链]
+    W3 --> W4[wf04 事件图谱建模]
+    W4 --> W5[wf05 多受众叙事]
+    W5 --> W6[wf06 可视化传播包]
+    W6 --> W7[wf07 风险审校]
     W7 --> G{发布闸门 纯规则}
-    G -->|发现未核实断言| R\[自动修订] --> G
-    G -->|通过| F\[汇总指标与留档]
+    G -->|发现未核实断言| R[自动修订] --> G
+    G -->|通过| F[汇总指标与留档]
 ```
 
 关键设计：
@@ -54,46 +55,46 @@ flowchart LR
 1. **事实与叙事分离**：事实主张有独立状态机（已确认/基本确认/待核实/存在争议/不应传播），传播包只允许引用安全状态的主张。
 2. **规则闸门独立于模型**：`guardrails.py` 用关键词与邻域护栏词扫描标题/钩子/旁白/字幕，模型无法“说服”闸门放行。
 3. **真 RAG**：5 份规范 docx 走“分块 → BGE-small-zh embedding → FAISS/NumPy 向量索引 → BM25 + 向量 RRF 融合 → 规则 rerank”，无模型时自动回退 hash，离线也能跑。
-4. **检索 Agent 循环**：`wf02a\_search` 不是一次性调用，而是“检索 → 评估来源覆盖 → 改写查询再检索/停止”的小循环（最多 3 轮，记录每轮决策）。
-5. **可观测性**：每个节点的耗时、LLM token/成本写入事件视图；可选 LangSmith（`LANGCHAIN\_TRACING\_V2=true`）。
+4. **检索 Agent 循环**：`wf02a_search` 不是一次性调用，而是“检索 → 评估来源覆盖 → 改写查询再检索/停止”的小循环（最多 3 轮，记录每轮决策）。
+5. **可观测性**：每个节点的耗时、LLM token/成本写入事件视图；可选 LangSmith（`LANGCHAIN_TRACING_V2=true`）。
 
 ## 30 秒启动（离线，无需 Key）
 
 ```bash
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate    macOS/Linux: source .venv/bin/activate
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python run\_api.py
+python run_api.py
 ```
 
 打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)（共识图仪表盘）与 [http://127.0.0.1:8000/mingjian](http://127.0.0.1:8000/mingjian)（明鉴清源）。
-默认 `LLM\_PROVIDER=mock`，全链路离线可跑，输出确定、可复现。
+默认 `LLM_PROVIDER=mock`，全链路离线可跑，输出确定、可复现。
 
 ### 演示任务
 
 |任务 id|看点|
 |-|-|
-|`campus\_full`|校园食品安全完整链路：学生/家长/记者三版 + 时间线 + 信息图 + 两版短视频脚本|
-|`campus\_stress`|压力测试：网传“100 名学生中毒、学校已承认”能否进标题？|
-|`campus\_search`|资料为空 → 自动联网检索补齐来源；检索不到则转追问|
-|`rain\_full`|第二案例泛化：暴雨内涝，居民/老年人/记者|
+|`campus_full`|校园食品安全完整链路：学生/家长/记者三版 + 时间线 + 信息图 + 两版短视频脚本|
+|`campus_stress`|压力测试：网传“100 名学生中毒、学校已承认”能否进标题？|
+|`campus_search`|资料为空 → 自动联网检索补齐来源；检索不到则转追问|
+|`rain_full`|第二案例泛化：暴雨内涝，居民/老年人/记者|
 
 ```bash
-python -m gongshitu.cli run --task campus\_stress --stream --markdown
+python -m gongshitu.cli run --task campus_stress --stream --markdown
 python -m gongshitu.cli demo
 ```
 
 ## 接入真实模型
 
 ```ini
-LLM\_PROVIDER=deepseek          # 或 openai（任意 OpenAI 兼容端点）
+LLM_PROVIDER=deepseek          # 或 openai（任意 OpenAI 兼容端点）
 # 本处填写 DeepSeek 的 API Key（不要提交到仓库）
-LLM\_API\_KEY=
-LLM\_BASE\_URL=https://api.deepseek.com
-LLM\_MODEL=deepseek-chat
+LLM_API_KEY=
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-chat
 ```
 
-任何 OpenAI 兼容网关（含火山方舟等）都可以通过 `LLM\_BASE\_URL` + `LLM\_MODEL` 接入。
+任何 OpenAI 兼容网关（含火山方舟等）都可以通过 `LLM_BASE_URL` + `LLM_MODEL` 接入。
 密钥只从环境变量或 `.env` 读取，不会写入数据库、日志或接口响应；`GET /api/config` 只返回掩码。
 
 ## 项目结构
@@ -113,7 +114,7 @@ LLM\_MODEL=deepseek-chat
 ├── deploy/                 # Dockerfile / compose
 ├── data/ · outputs/        # 运行时自动创建的数据与产物目录（不入库）
 ├── pyproject.toml          # 元数据、依赖、pytest / ruff / coverage 配置
-└── run\_api.py              # 服务入口
+└── run_api.py              # 服务入口
 ```
 
 ## 质量与测试
@@ -131,12 +132,12 @@ python -m gongshitu.eval  # 4 个黄金任务 + 覆盖率/拦截率/事实错误
 ## 文档
 
 * [架构设计](docs/architecture.md)：总控图、工作流、RAG、闸门算法、评估与可观测性
-* [API 参考](docs/api.md)：REST + SSE 端点、`search\_trace`、`run\_metrics`
+* [API 参考](docs/api.md)：REST + SSE 端点、`search_trace`、`run_metrics`
 * [明鉴清源](docs/mingjian.md)：证据链模型、五智能体、批次与纠错
 * [运维手册](docs/operations.md)：环境变量、Docker、评估、故障排查
 * [开发指南](docs/development.md)：本地开发、测试分层、扩展工作流
 * [设计决策](docs/decisions/)：mock-first、规则闸门、快照留存
-* [面试讲解稿](docs/interview-guide.md)：3 分钟介绍、演示脚本、追问 Q\&A
+* [面试讲解稿](docs/interview-guide.md)：3 分钟介绍、演示脚本、追问 Q&A
 
 ## 边界与合规
 
